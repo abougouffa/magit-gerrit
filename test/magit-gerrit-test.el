@@ -349,6 +349,101 @@ URLDecoder, which also replaces \"+\" by spaces."
         (magit-gerrit-show-change 999))
       (with-current-buffer (magit-get-mode-buffer 'magit-gerrit-change-mode 999)
         (should (string-match-p "Change 999 not found" (buffer-string)))))))
+;; Dashboard
+
+(defun magit-gerrit-test--wait-dashboard ()
+  "Wait until the queries of the current dashboard buffer are done."
+  (with-timeout (10 (error "Timeout waiting for the dashboard"))
+    (while (seq-some (lambda (result) (plist-get (cdr result) :pending))
+                     magit-gerrit--dashboard-results)
+      (accept-process-output nil 0.05)))
+  ;; Let the postponed refreshes run
+  (sit-for 0.3))
+
+(defun magit-gerrit-test--dashboard-queries ()
+  "Return the queries received by the fake Gerrit since the log was reset.
+The queries of the Reviews section of the status buffer are ignored."
+  (with-temp-buffer
+    (insert-file-contents (magit-gerrit-test--state "calls.log"))
+    (delete "status:open"
+            (mapcar (lambda (line) (car (last (json-parse-string line :array-type 'list))))
+                    (split-string (buffer-string) "\n" t)))))
+
+(ert-deftest magit-gerrit-test-dashboard ()
+  (let ((default-directory (magit-gerrit-test--dir 'gerrit)))
+    (cl-letf (((symbol-function 'window-width) (lambda (&rest _) 140)))
+      (with-current-buffer (magit-status-setup-buffer (magit-gerrit-test--dir 'gerrit))
+        (magit-gerrit-mode 1)
+        (ignore-errors (delete-file (magit-gerrit-test--state "calls.log")))
+        (magit-gerrit-show-dashboard))
+      (with-current-buffer (magit-get-mode-buffer 'magit-gerrit-dashboard-mode '(nil nil))
+        (magit-gerrit-test--wait-dashboard)
+        (let ((text (buffer-string)))
+          (princ text)
+          (dolist (re '("^Has draft comments (2)" "^Your turn (2)" "^Work in progress (2)"
+                        "^Outgoing reviews (2)" "^Incoming reviews (2)" "^CCed on (2)"
+                        "^Recently closed (2)" "^1234 +\\[3\\] +Add a fancy feature"))
+            (should (string-match-p re text)))
+          (should-not (string-match-p "Loading" text)))
+        ;; The queries are those of Gerrit's web dashboard, on all the projects
+        (should (equal (sort (magit-gerrit-test--dashboard-queries) #'string<)
+                       (sort (list "has:draft limit:10" "attention:self limit:25"
+                                   "is:open owner:self is:wip limit:25"
+                                   "is:open owner:self -is:wip limit:25"
+                                   "is:open -owner:self -is:wip reviewer:self limit:25"
+                                   "is:open -is:wip cc:self limit:10"
+                                   "is:closed (-is:wip OR owner:self) (owner:self OR reviewer:self OR cc:self) -age:4w limit:10")
+                             #'string<)))
+        (should (equal magit-gerrit-ssh-creds "me@review.example.com"))
+        (should (eq (key-binding "_") 'magit-gerrit-dispatch))
+        ;; The changes are sections of Gerrit changes
+        (goto-char (point-min)) (re-search-forward "^Your turn") (search-forward "1240")
+        (should (equal (magit-gerrit-change-number (magit-gerrit-change-at-point)) 1240))
+        (should (eq (key-binding (kbd "RET")) 'magit-gerrit-show-change))))))
+
+(ert-deftest magit-gerrit-test-dashboard-sections ()
+  (let ((default-directory (magit-gerrit-test--dir 'gerrit))
+        (magit-gerrit-dashboard-sections
+         '(("Mine only" "owner:${user}" :self-only t)
+           ("Empty" "change:I0000000000000000000000000000000000000000" :hide-if-empty t)
+           ("Nothing" "change:I0000000000000000000000000000000000000000")
+           ("Broken" "fail")
+           ("Reviewed" "reviewer:${user}"))))
+    (with-current-buffer (magit-status-setup-buffer (magit-gerrit-test--dir 'gerrit))
+      (magit-gerrit-mode 1)
+      ;; Another user's dashboard, restricted to the project
+      (ignore-errors (delete-file (magit-gerrit-test--state "calls.log")))
+      (magit-gerrit-show-user-dashboard "jane" "foo/bar"))
+    (with-current-buffer (magit-get-mode-buffer 'magit-gerrit-dashboard-mode '("jane" "foo/bar"))
+      (magit-gerrit-test--wait-dashboard)
+      (let ((text (buffer-string)))
+        (should-not (string-match-p "Mine only" text))
+        (should-not (string-match-p "^Empty" text))
+        (should (string-match-p "^Nothing (0)\nNo changes" text))
+        (should (string-match-p "^Broken (0)\n.*failed: fatal" text))
+        (should (string-match-p "^Reviewed (2)" text))
+        (should (string-match-p "dashboard of jane (project foo/bar)"
+                                (format "%s" header-line-format))))
+      (should (member "reviewer:jane" (magit-gerrit-test--dashboard-queries)))
+      (should (member "project:foo/bar" (magit-gerrit-test--last-argv)))
+      ;; Refreshing fetches the dashboard again
+      (ignore-errors (delete-file (magit-gerrit-test--state "calls.log")))
+      (magit-refresh)
+      (magit-gerrit-test--wait-dashboard)
+      (should (= (length (magit-gerrit-test--dashboard-queries)) 4)))))
+
+(ert-deftest magit-gerrit-test-dashboard-sync ()
+  ;; Without asynchronous queries, the sections are fetched while refreshing
+  (let ((default-directory (magit-gerrit-test--dir 'gerrit))
+        (magit-gerrit-dashboard-sections '(("Your turn" "attention:${user}"))))
+    (cl-letf (((symbol-function 'magit-gerrit-backend-features)
+               (lambda (_) '(query))))
+      (with-current-buffer (magit-status-setup-buffer (magit-gerrit-test--dir 'gerrit))
+        (magit-gerrit-mode 1)
+        (magit-gerrit-show-dashboard))
+      (with-current-buffer (magit-get-mode-buffer 'magit-gerrit-dashboard-mode '(nil nil))
+        (should (string-match-p "^Your turn (2)" (buffer-string)))))))
+
 (ert-deftest magit-gerrit-test-show-patchset-file ()
   (let ((default-directory (magit-gerrit-test--dir 'local))
         (ps `((number . 3) (revision . ,magit-gerrit-test--change-commit) (ref . "refs/changes/34/1234/3"))))

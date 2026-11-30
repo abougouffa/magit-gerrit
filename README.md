@@ -7,6 +7,8 @@ review, vote, comment, push and manage changes from Emacs.
 - A **Reviews** section in `magit-status`, listing the changes of the project
   with their votes, with query presets (my changes, incoming reviews,
   starred...) and saved queries.
+- A **dashboard** of the changes needing your attention, your changes and the
+  changes you review, like the one of Gerrit's web interface.
 - A **change buffer** showing everything about a change: status, labels and
   submit requirements, reviewers, dependencies, files, patchsets, messages and
   inline comments.
@@ -29,20 +31,20 @@ magit-gerrit talks to Gerrit through a **backend**: Gerrit's SSH commands
 push) or Gerrit's **REST API** over HTTPS, which offers more features.  The
 menus show the commands the backend doesn't support as unavailable.
 
-| Feature                                                 | SSH | REST |
-|---------------------------------------------------------|:---:|:----:|
-| Reviews section, change buffer, Change-Id lookups       |  ✓  |  ✓   |
-| Votes, submit, abandon, restore, rebase, move           |  ✓  |  ✓   |
-| Reviewers, CCs, topic, work in progress                 |  ✓  |  ✓   |
-| New inline comments (from a diff line, file, or prompt) |  ✓  |  ✓   |
-| Comment threads, replies, Done/Ack, resolving           |     |  ✓   |
-| Draft comments: save, edit, delete, publish             |     |  ✓   |
-| Values of the labels and permitted votes from the server|     |  ✓   |
-| Reviewer completion with suggestions of the server      |     |  ✓   |
-| Hashtags, stars, private changes                        |     |  ✓   |
-| Edit the commit message, revert, cherry-pick on server  |     |  ✓   |
-| Submit requirements                                     | records | ✓ |
-| HTTPS remotes (e.g. `*.googlesource.com`)               |     |  ✓   |
+| Feature                                                  |   SSH   | REST |
+|----------------------------------------------------------|:-------:|:----:|
+| Reviews section, change buffer, Change-Id lookups        |    ✓    |  ✓   |
+| Votes, submit, abandon, restore, rebase, move            |    ✓    |  ✓   |
+| Reviewers, CCs, topic, work in progress                  |    ✓    |  ✓   |
+| New inline comments (from a diff line, file, or prompt)  |    ✓    |  ✓   |
+| Comment threads, replies, Done/Ack, resolving            |         |  ✓   |
+| Draft comments: save, edit, delete, publish              |         |  ✓   |
+| Values of the labels and permitted votes from the server |         |  ✓   |
+| Reviewer completion with suggestions of the server       |         |  ✓   |
+| Hashtags, stars, private changes                         |         |  ✓   |
+| Edit the commit message, revert, cherry-pick on server   |         |  ✓   |
+| Submit requirements                                      | records |  ✓   |
+| HTTPS remotes (e.g. `*.googlesource.com`)                |         |  ✓   |
 
 Pushing, fetching and checking out patchsets use Git, whatever the backend.
 
@@ -174,28 +176,28 @@ A typical workflow:
 
 ### The Gerrit menu (`_`)
 
-| Key   | Command                       | Key   | Command                         |
-|-------|-------------------------------|-------|---------------------------------|
-| `RET` | Show the change               | `A`   | Add reviewers                   |
-| `b`   | Browse the change             | `K`   | Remove reviewers                |
-| `v`   | Vote                          | `c`   | Add CC                          |
-| `S`   | Submit                        | `T`   | Set (or remove) the topic       |
-| `u`   | Rebase                        | `w`   | Mark work in progress           |
-| `M`   | Move to another branch        | `W`   | Mark ready for review           |
-| `B`   | Abandon                       | `d`   | View the diff of the patchset   |
-| `R`   | Restore                       | `D`   | Check out the patchset          |
-| `P`   | Push menu                     | `F`   | Cherry-pick the patchset        |
-| `/`   | Query menu                    | `o`   | Show the change of the commit   |
-| `H`   | Install the commit-msg hook   | `O`   | Browse the change of the commit |
-| `y`   | Copy the URL                  | `g`   | Browse in Gitiles               |
-| `Y`   | Copy the URL and subject      | `r`   | Copy the patchset ref           |
-| `C`   | Comment (see below)           | `a`   | Reply to the comment at point   |
-| `f`   | Reply "Done" and resolve      | `k`   | Reply "Ack" and resolve         |
-| `p`   | Publish the draft comments    | `e`   | Edit the draft at point         |
-| `x`   | Delete the draft at point     | `#`   | Set hashtags                    |
-| `I`   | Toggle private                | `*`   | Star or unstar                  |
-| `E`   | Edit the commit message       | `V`   | Revert (creates a change)       |
-| `L`   | Cherry-pick to a branch on the server |  |                            |
+| Key   | Command                               | Key | Command                         |
+|-------|---------------------------------------|-----|---------------------------------|
+| `RET` | Show the change                       | `A` | Add reviewers                   |
+| `b`   | Browse the change                     | `K` | Remove reviewers                |
+| `v`   | Vote                                  | `c` | Add CC                          |
+| `S`   | Submit                                | `T` | Set (or remove) the topic       |
+| `u`   | Rebase                                | `w` | Mark work in progress           |
+| `M`   | Move to another branch                | `W` | Mark ready for review           |
+| `B`   | Abandon                               | `d` | View the diff of the patchset   |
+| `R`   | Restore                               | `D` | Check out the patchset          |
+| `P`   | Push menu                             | `F` | Cherry-pick the patchset        |
+| `/`   | Query menu                            | `o` | Show the change of the commit   |
+| `H`   | Install the commit-msg hook           | `O` | Browse the change of the commit |
+| `y`   | Copy the URL                          | `g` | Browse in Gitiles               |
+| `Y`   | Copy the URL and subject              | `r` | Copy the patchset ref           |
+| `C`   | Comment (see below)                   | `a` | Reply to the comment at point   |
+| `f`   | Reply "Done" and resolve              | `k` | Reply "Ack" and resolve         |
+| `p`   | Publish the draft comments            | `e` | Edit the draft at point         |
+| `x`   | Delete the draft at point             | `#` | Set hashtags                    |
+| `I`   | Toggle private                        | `*` | Star or unstar                  |
+| `E`   | Edit the commit message               | `V` | Revert (creates a change)       |
+| `L`   | Cherry-pick to a branch on the server | `h` | Dashboard menu                  |
 
 Arguments: `-m` message (for votes, submit, abandon, restore, move, WIP/ready,
 comments, publishing drafts; the commit message of reverts and cherry-picks),
@@ -249,15 +251,15 @@ be replied to.
 
 ### The push menu (`_ P`)
 
-| Key  | Argument                 | Key  | Argument                  |
-|------|--------------------------|------|---------------------------|
-| `-b` | Target branch            | `-w` | Work in progress          |
-| `-t` | Topic                    | `-R` | Ready for review          |
-| `-h` | Hashtags (`a,b`)         | `-p` | Private                   |
-| `-r` | Reviewers                | `-P` | Remove private            |
-| `-c` | CC                       | `-e` | Publish draft comments    |
-| `-m` | Message                  | `-S` | Signed push               |
-| `-n` | Who gets notified        |      |                           |
+| Key  | Argument          | Key  | Argument               |
+|------|-------------------|------|------------------------|
+| `-b` | Target branch     | `-w` | Work in progress       |
+| `-t` | Topic             | `-R` | Ready for review       |
+| `-h` | Hashtags (`a,b`)  | `-p` | Private                |
+| `-r` | Reviewers         | `-P` | Remove private         |
+| `-c` | CC                | `-e` | Publish draft comments |
+| `-m` | Message           | `-S` | Signed push            |
+| `-n` | Who gets notified |      |                        |
 
 `p` pushes for review, `w` pushes as work in progress.  The target branch
 defaults to the upstream branch of the current branch, when it is on the
@@ -266,19 +268,53 @@ offers to install the commit-msg hook (see `magit-gerrit-check-change-id`).
 
 ### The query menu (`_ /`)
 
-| Key | Query                                 | Key | Query                       |
-|-----|---------------------------------------|-----|-----------------------------|
-| `o` | Open changes (default)                | `t` | Changes of a topic          |
-| `m` | My open changes                       | `e` | Edit the query              |
-| `i` | Incoming reviews                      | `l` | Saved query                 |
-| `s` | Starred                               | `S` | Save a query                |
-| `w` | Watched                               | `a` | Toggle all projects         |
-| `M` | Merged during the last week           |     |                             |
+| Key | Query                       | Key | Query               |
+|-----|-----------------------------|-----|---------------------|
+| `o` | Open changes (default)      | `t` | Changes of a topic  |
+| `m` | My open changes             | `e` | Edit the query      |
+| `i` | Incoming reviews            | `l` | Saved query         |
+| `s` | Starred                     | `S` | Save a query        |
+| `w` | Watched                     | `a` | Toggle all projects |
+| `M` | Merged during the last week |     |                     |
 
 The query applies to the current repository, or to all of them with a prefix
 argument.  Queries use [Gerrit's search
 syntax](https://gerrit-review.googlesource.com/Documentation/user-search.html);
 save your own in `magit-gerrit-saved-queries`.
+
+### The dashboard (`_ h`)
+
+`_ h h` shows your dashboard, `_ h u` the dashboard of another user (by
+username, email or account id); with `-p`, the dashboard only lists the
+changes of the current project.  Like in Gerrit's web interface, the dashboard
+lists:
+
+| Section            | Changes                                                        |
+|--------------------|----------------------------------------------------------------|
+| Has draft comments | with your draft comments (hidden when empty)                   |
+| Your turn          | needing your attention (in your attention set, Gerrit 3.3+)    |
+| Work in progress   | your open WIP changes (hidden when empty)                      |
+| Outgoing reviews   | your open changes, ready for review                            |
+| Incoming reviews   | the open changes you review                                    |
+| CCed on            | the open changes you are CC'ed on                              |
+| Recently closed    | merged or abandoned during the last 4 weeks, yours or reviewed |
+
+The sections are queried in parallel, in the background.  `RET` shows the
+change at point, the Gerrit menu acts on it, and `g` fetches the dashboard
+again.  The sections are set by `magit-gerrit-dashboard-sections`, as `(NAME
+QUERY . PROPERTIES)`, where `${user}` in the query stands for the user of the
+dashboard:
+
+```elisp
+(setopt magit-gerrit-dashboard-sections
+        '(("Your turn" "attention:${user} limit:25")
+          ("Outgoing reviews" "is:open owner:${user} -is:wip limit:25")
+          ("To submit" "is:open owner:${user} is:submittable" :hide-if-empty t)
+          ("Starred" "is:starred is:open" :self-only t)))
+```
+
+`:self-only` sections are only shown on your own dashboard, `:hide-if-empty`
+ones are hidden when no change matches.
 
 ### The change buffer
 
@@ -308,27 +344,28 @@ Options
 All the options are in the `magit-gerrit` customization group (`M-x
 customize-group RET magit-gerrit`).  The most useful:
 
-| Option                                   | Default  | Description                                     |
-|------------------------------------------|----------|-------------------------------------------------|
-| `magit-gerrit-backend`                   | `auto`   | Backend: `auto`, `ssh` or `rest`                |
-| `magit-gerrit-rest-url`                  | deduced  | Gerrit server for the REST API                  |
-| `magit-gerrit-rest-hosts`                | `nil`    | Hosts served by Gerrit (REST)                   |
-| `magit-gerrit-rest-auth`                 | auth-source | Credentials of the REST API                  |
-| `magit-gerrit-popup-prefix`              | `"_"`    | Key of the Gerrit menu                          |
-| `magit-gerrit-review-labels`             | CR, Ve   | Labels shown in the Reviews section             |
-| `magit-gerrit-label-values`              | CR, Ve   | Values accepted by each label                   |
-| `magit-gerrit-extra-options`             | `nil`    | Query terms added to every query of the section |
-| `magit-gerrit-saved-queries`             | `nil`    | Saved queries                                   |
-| `magit-gerrit-async-reviews`             | `nil`    | Fetch the Reviews section in the background     |
-| `magit-gerrit-annotate-log`              | `nil`    | Annotate commits in log buffers                 |
-| `magit-gerrit-show-revision-change`      | `t`      | Show the change in revision buffers             |
-| `magit-gerrit-collapse-patchset-section` | `nil`    | Collapse the Reviews section initially          |
-| `magit-gerrit-web-url`                   | deduced  | Web interface (for the commit-msg hook)         |
-| `magit-gerrit-gitiles-base-url`          | deduced  | Gitiles URL                                     |
-| `magit-gerrit-signed-push-p`             | `nil`    | Sign pushes by default                          |
-| `magit-gerrit-use-push-url`              | `nil`    | Use the push URL of the remote                  |
-| `magit-gerrit-ssh-program`               | `"ssh"`  | SSH program                                     |
-| `magit-gerrit-read-message-function`     | buffer   | How comments and messages are written           |
+| Option                                   | Default     | Description                                     |
+|------------------------------------------|-------------|-------------------------------------------------|
+| `magit-gerrit-backend`                   | `auto`      | Backend: `auto`, `ssh` or `rest`                |
+| `magit-gerrit-rest-url`                  | deduced     | Gerrit server for the REST API                  |
+| `magit-gerrit-rest-hosts`                | `nil`       | Hosts served by Gerrit (REST)                   |
+| `magit-gerrit-rest-auth`                 | auth-source | Credentials of the REST API                     |
+| `magit-gerrit-popup-prefix`              | `"_"`       | Key of the Gerrit menu                          |
+| `magit-gerrit-review-labels`             | CR, Ve      | Labels shown in the Reviews section             |
+| `magit-gerrit-label-values`              | CR, Ve      | Values accepted by each label                   |
+| `magit-gerrit-extra-options`             | `nil`       | Query terms added to every query of the section |
+| `magit-gerrit-saved-queries`             | `nil`       | Saved queries                                   |
+| `magit-gerrit-async-reviews`             | `nil`       | Fetch the Reviews section in the background     |
+| `magit-gerrit-dashboard-sections`        | Gerrit's    | Sections of the dashboard                       |
+| `magit-gerrit-annotate-log`              | `nil`       | Annotate commits in log buffers                 |
+| `magit-gerrit-show-revision-change`      | `t`         | Show the change in revision buffers             |
+| `magit-gerrit-collapse-patchset-section` | `nil`       | Collapse the Reviews section initially          |
+| `magit-gerrit-web-url`                   | deduced     | Web interface (for the commit-msg hook)         |
+| `magit-gerrit-gitiles-base-url`          | deduced     | Gitiles URL                                     |
+| `magit-gerrit-signed-push-p`             | `nil`       | Sign pushes by default                          |
+| `magit-gerrit-use-push-url`              | `nil`       | Use the push URL of the remote                  |
+| `magit-gerrit-ssh-program`               | `"ssh"`     | SSH program                                     |
+| `magit-gerrit-read-message-function`     | buffer      | How comments and messages are written           |
 
 Every SSH command and REST request is logged, with its errors, in the
 `*magit-gerrit-log*` buffer.  After changing the configuration of a

@@ -9,36 +9,37 @@
 ;; Package-Requires: ((emacs "29.1") (magit "4.0.0") (transient "0.5.0"))
 ;; Package-Version: 0.3.0
 
-;; This program is free software; you can redistribute it and/or
-;; modify it under the terms of the GNU General Public License as
-;; published by the Free Software Foundation, either version 3 of the
-;; License, or (at your option) any later version.
+;; This program is free software; you can redistribute it and/or modify it under
+;; the terms of the GNU General Public License as published by the Free Software
+;; Foundation, either version 3 of the License, or (at your option) any later
+;; version.
 
-;; This program is distributed in the hope that it will be useful, but
-;; WITHOUT ANY WARRANTY; without even the implied warranty of
-;; MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the GNU
-;; General Public License for more details.
+;; This program is distributed in the hope that it will be useful, but WITHOUT
+;; ANY WARRANTY; without even the implied warranty of MERCHANTABILITY or FITNESS
+;; FOR A PARTICULAR PURPOSE. See the GNU General Public License for more
+;; details.
 
-;; You should have received a copy of the GNU General Public License
-;; along with this program.  If not, see http://www.gnu.org/licenses/.
+;; You should have received a copy of the GNU General Public License along with
+;; this program. If not, see http://www.gnu.org/licenses/.
 
 
 ;;; Commentary:
 
-;; Magit plugin for Gerrit Code Review: review, vote, comment, push and
-;; manage changes from Emacs, through Gerrit's SSH interface or its REST
-;; API.
+;; Magit plugin for Gerrit Code Review: review, vote, comment, push and manage
+;; changes from Emacs, through Gerrit's SSH interface or its REST API.
 ;;
 ;; - A "Reviews" section in `magit-status', with query presets.
-;; - A buffer showing the details of a change: labels, submit
-;;   requirements, reviewers, dependencies, files, patchsets, messages
-;;   and inline comments (`magit-gerrit-show-change').
-;; - Votes on any label, submit, abandon, restore, rebase, move, and
-;;   management of reviewers, CCs, topics and the WIP state.
-;; - Inline comments on the lines of a patchset; with the REST API,
-;;   replies, resolution of comment threads and draft comments.
-;; - With the REST API: hashtags, stars, private changes, edition of
-;;   the commit message, reverts and cherry-picks on the server.
+;; - A dashboard of the changes needing your attention, like the one of Gerrit's
+;;   web interface (`magit-gerrit-show-dashboard').
+;; - A buffer showing the details of a change: labels, submit requirements,
+;;   reviewers, dependencies, files, patchsets, messages and inline comments
+;;   (`magit-gerrit-show-change').
+;; - Votes on any label, submit, abandon, restore, rebase, move, and management
+;;   of reviewers, CCs, topics and the WIP state.
+;; - Inline comments on the lines of a patchset; with the REST API, replies,
+;;   resolution of comment threads and draft comments.
+;; - With the REST API: hashtags, stars, private changes, edition of the commit
+;;   message, reverts and cherry-picks on the server.
 ;; - A push menu with Gerrit's push options (`magit-gerrit-push').
 ;; - Viewing, checking out and cherry-picking patchsets.
 ;; - The change of commits in revision and log buffers.
@@ -50,30 +51,29 @@
 ;;     (require 'magit-gerrit)
 ;;     (magit-gerrit-auto-enable))
 ;;
-;; This enables `magit-gerrit-mode' in the Magit buffers of
-;; repositories whose remote ("origin" or "gerrit", see
-;; `magit-gerrit-remote') is an SSH URL on Gerrit's port, such as
-;; ssh://john@review.example.com:29418/project, or an HTTPS URL of a
-;; Gerrit server listed in `magit-gerrit-rest-hosts'.  Otherwise, set
-;; `magit-gerrit-ssh-creds' or `magit-gerrit-rest-url' (and
+;; This enables `magit-gerrit-mode' in the Magit buffers of repositories whose
+;; remote ("origin" or "gerrit", see `magit-gerrit-remote') is an SSH URL on
+;; Gerrit's port, such as ssh://john@review.example.com:29418/project, or an
+;; HTTPS URL of a Gerrit server listed in `magit-gerrit-rest-hosts'. Otherwise,
+;; set `magit-gerrit-ssh-creds' or `magit-gerrit-rest-url' (and
 ;; `magit-gerrit-force-enable') in a .dir-locals.el file.
 ;;
-;; Backends: the frontend (this file) talks to Gerrit through a backend,
-;; chosen with `magit-gerrit-backend'.  The SSH backend
-;; (magit-gerrit-ssh.el) runs Gerrit's SSH commands, the REST backend
-;; (magit-gerrit-rest.el) uses its REST API, which offers more features
-;; (replies to comments, drafts, hashtags...).  The commands needing a
-;; feature the backend lacks are shown as unavailable in the menus.
+;; Backends: the frontend (this file) talks to Gerrit through a backend, chosen
+;; with `magit-gerrit-backend'. The SSH backend (magit-gerrit-ssh.el) runs
+;; Gerrit's SSH commands, the REST backend (magit-gerrit-rest.el) uses its REST
+;; API, which offers more features (replies to comments, drafts, hashtags...).
+;; The commands needing a feature the backend lacks are shown as unavailable in
+;; the menus.
 ;;
-;; Press "_" (`magit-gerrit-popup-prefix') in a Magit buffer to open the
-;; Gerrit menu.  A typical workflow:
+;; Press "_" (`magit-gerrit-popup-prefix') in a Magit buffer to open the Gerrit
+;; menu. A typical workflow:
 ;;
 ;; 1) commit ("_ H" installs the hook adding Change-Ids to commits),
 ;; 2) "_ P p" pushes the commit at point for review,
 ;; 3) "_ A" adds reviewers,
-;; 4) RET on a change in the Reviews section shows its comments,
-;;    "_ C" comments on the line at point of a patchset diff and "_ a"
-;;    replies to the comment at point,
+;; 4) RET on a change in the Reviews section shows its comments, "_ C" comments
+;;    on the line at point of a patchset diff and "_ a" replies to the comment
+;;    at point,
 ;; 5) "_ v" votes and "_ S" submits.
 ;;
 ;; See the README for the full documentation.
@@ -165,8 +165,7 @@ When nil, it is deduced from the remote URL as
   :group 'magit-gerrit
   :type '(choice (const :tag "Deduce from remote" nil) string))
 
-(defconst magit-gerrit-default-review-labels
-  (list (list "Code-Review" "CR") (list "Verified" "Ve"))
+(defconst magit-gerrit-default-review-labels (list (list "Code-Review" "CR") (list "Verified" "Ve"))
   "Default review labels, as a list of (LABEL ABBREVIATION).")
 
 (defcustom magit-gerrit-review-labels magit-gerrit-default-review-labels
@@ -189,8 +188,7 @@ KEY can be a vector, a raw key string or a `kbd'-style string."
   "Keymap of `magit-gerrit-mode'.
 The key opening `magit-gerrit-dispatch' is `magit-gerrit-popup-prefix'.")
 
-(defcustom magit-gerrit-label-values
-  '(("Code-Review" -2 . 2) ("Verified" -1 . 1))
+(defcustom magit-gerrit-label-values '(("Code-Review" -2 . 2) ("Verified" -1 . 1))
   "Range of the values of the review labels, as (LABEL MIN . MAX).
 Gerrit's SSH interface doesn't tell which values a label accepts, add
 the custom labels of your projects here.  Labels not listed here use
@@ -301,6 +299,38 @@ parameter of `magit-insert-section'."
   "Hook run to insert sections into a Gerrit change buffer."
   :group 'magit-gerrit
   :type 'hook)
+
+;; The default sections are those of the dashboard of Gerrit's web interface,
+;; see polygerrit-ui/app/utils/dashboard-util.ts in Gerrit.
+(defcustom magit-gerrit-dashboard-sections
+  '(("Has draft comments" . ("has:draft limit:10" :self-only t :hide-if-empty t))
+    ("Your turn"          . ("attention:${user} limit:25"))
+    ("Work in progress"   . ("is:open owner:${user} is:wip limit:25" :self-only t :hide-if-empty t))
+    ("Outgoing reviews"   . ("is:open owner:${user} -is:wip limit:25"))
+    ("Incoming reviews"   . ("is:open -owner:${user} -is:wip reviewer:${user} limit:25"))
+    ("CCed on"            . ("is:open -is:wip cc:${user} limit:10"))
+    ("Recently closed"    . ("is:closed (-is:wip OR owner:self) (owner:${user} OR reviewer:${user} OR cc:${user}) -age:4w limit:10")))
+  "Sections of the Gerrit dashboard, see `magit-gerrit-show-dashboard'.
+Each element is (NAME QUERY . PROPERTIES).  NAME is the heading of
+the section, QUERY a Gerrit query in which \"${user}\" stands for the
+user whose dashboard is shown (\"self\" for your own dashboard).
+PROPERTIES is a plist:
+
+:self-only      when non-nil, the section is only shown on your own
+                dashboard,
+:hide-if-empty  when non-nil, the section is hidden when no change
+                matches.
+
+The defaults are the sections of the dashboard of Gerrit's web
+interface.  The \"Your turn\" section uses the attention set, it
+needs Gerrit 3.3 or later."
+  :group 'magit-gerrit
+  :type '(repeat (list :tag "Section"
+                       (string :tag "Name")
+                       (string :tag "Query")
+                       (plist :inline t :tag "Properties"
+                              :options ((:self-only boolean)
+                                        (:hide-if-empty boolean))))))
 
 
 ;;; Per-repository variables
@@ -422,9 +452,7 @@ variables configuring the backend, see
   (dolist (var variables)
     (add-to-list 'magit-gerrit-backend-variables var t)))
 
-(defconst magit-gerrit-query-options
-  '(:current-patch-set :patch-sets :approvals :files :comments :commit-message
-    :dependencies :submit-records :reviewers)
+(defconst magit-gerrit-query-options '(:current-patch-set :patch-sets :approvals :files :comments :commit-message :dependencies :submit-records :reviewers)
   "The options of queries, telling which data the changes include.
 :current-patch-set  the current patchset, with its votes and size,
 :patch-sets         all the patchsets,
@@ -1438,7 +1466,7 @@ Edit globally when called with universal argument ARG."
                                'magit-gerrit-query-filters-history))))
     (magit-gerrit-set-query (unless (string-empty-p filters) filters) arg)))
 
-(defmacro magit-gerrit--define-query (name query doc)
+(defmacro magit-gerrit-define-query (name query doc)
   "Define a command named after NAME setting QUERY, with docstring DOC."
   (declare (indent 1) (doc-string 3))
   `(defun ,(intern (format "magit-gerrit-query-%s" name)) (&optional global)
@@ -1446,18 +1474,12 @@ Edit globally when called with universal argument ARG."
      (interactive "P")
      (magit-gerrit-set-query ,query global)))
 
-(magit-gerrit--define-query open nil
-  "List the open changes (the default).")
-(magit-gerrit--define-query mine "owner:self status:open"
-  "List my open changes.")
-(magit-gerrit--define-query incoming "reviewer:self -owner:self -is:wip status:open"
-  "List the open changes I'm reviewing.")
-(magit-gerrit--define-query starred "is:starred status:open"
-  "List the open changes I starred.")
-(magit-gerrit--define-query watched "is:watched status:open"
-  "List the open changes I watch.")
-(magit-gerrit--define-query merged "status:merged -age:1week"
-  "List the changes merged during the last week.")
+(magit-gerrit-define-query open nil "List the open changes (the default).")
+(magit-gerrit-define-query mine "owner:self status:open" "List my open changes.")
+(magit-gerrit-define-query incoming "reviewer:self -owner:self -is:wip status:open" "List the open changes I'm reviewing.")
+(magit-gerrit-define-query starred "is:starred status:open" "List the open changes I starred.")
+(magit-gerrit-define-query watched "is:watched status:open" "List the open changes I watch.")
+(magit-gerrit-define-query merged "status:merged -age:1week" "List the changes merged during the last week.")
 
 (defun magit-gerrit-query-topic (topic &optional global)
   "Show the reviews of TOPIC, by default the topic of the change at point.
@@ -2947,6 +2969,202 @@ Comment on its lines with `magit-gerrit-comment'."
      'magit-diff-mode revision change inherited)))
 
 
+;;; Dashboard
+
+(defvar-keymap magit-gerrit-dashboard-mode-map
+  :doc "Keymap for `magit-gerrit-dashboard-mode'."
+  :parent magit-mode-map)
+
+(define-derived-mode magit-gerrit-dashboard-mode magit-mode "Gerrit Dashboard"
+  "Mode for buffers showing a Gerrit dashboard.
+
+\\<magit-gerrit-dashboard-mode-map>\
+Type \\[magit-visit-thing] on a change to show it, \\[magit-refresh] to fetch the
+dashboard again.  The commands acting on the change at point are in
+the Gerrit menu, see `magit-gerrit-dispatch'.  The sections are set
+with `magit-gerrit-dashboard-sections'.
+
+\\{magit-gerrit-dashboard-mode-map}"
+  :interactive nil
+  :group 'magit-gerrit
+  ;; Make the Gerrit prefix key available, it is bound in `magit-gerrit-mode-map'
+  (set-keymap-parent magit-gerrit-dashboard-mode-map
+                     (make-composed-keymap magit-gerrit-mode-map magit-mode-map)))
+
+(defvar-local magit-gerrit-dashboard-user nil
+  "User whose dashboard is shown, nil for the current user.")
+
+(defvar-local magit-gerrit-dashboard-project nil
+  "Project the dashboard is restricted to, nil for all the projects.")
+
+(defvar-local magit-gerrit--dashboard-results nil
+  "Results of the queries of the dashboard sections.
+An alist of (NAME . PLIST), PLIST having the properties :changes,
+:error and :pending (non-nil while the query is running).")
+
+(defvar-local magit-gerrit--dashboard-generation 0
+  "Number of the last fetch of the dashboard.
+The results of older fetches are ignored.")
+
+(defvar magit-gerrit--dashboard-redisplay nil
+  "Non-nil when the dashboard is refreshed to show fetched results.
+The queries are then not run again.")
+
+(cl-defmethod magit-buffer-value (&context (major-mode magit-gerrit-dashboard-mode))
+  "Return the user and project of the dashboard shown in MAJOR-MODE."
+  (list magit-gerrit-dashboard-user magit-gerrit-dashboard-project))
+
+(defun magit-gerrit--dashboard-sections ()
+  "Return the sections of the dashboard of the current buffer.
+The sections of `magit-gerrit-dashboard-sections' marked :self-only
+are dropped from the dashboards of other users."
+  (seq-remove (lambda (section)
+                (and magit-gerrit-dashboard-user
+                     (plist-get (cddr section) :self-only)))
+              magit-gerrit-dashboard-sections))
+
+(defun magit-gerrit--dashboard-query (query)
+  "Return the query terms of the dashboard section QUERY.
+\"${user}\" is replaced by the user of the dashboard, and the query is
+restricted to `magit-gerrit-dashboard-project' if it is set."
+  (let ((user (or magit-gerrit-dashboard-user "self")))
+    (append
+     (when magit-gerrit-dashboard-project
+       (list (concat "project:" magit-gerrit-dashboard-project)))
+     (list (string-replace "${user}"
+                           (if (string-match-p "[[:space:]]" user) (format "\"%s\"" user) user)
+                           query)))))
+
+(defun magit-gerrit--dashboard-show-results (buffer)
+  "Refresh the dashboard BUFFER to show the fetched results.
+The refresh is postponed while a buffer is being refreshed, see
+`magit-gerrit--async-refresh-status'."
+  (when (buffer-live-p buffer)
+    (with-current-buffer buffer
+      (if (or (bound-and-true-p magit-insert-section--parent)
+              (bound-and-true-p magit--refreshing-buffer-p))
+          (run-at-time 0.1 nil #'magit-gerrit--dashboard-show-results buffer)
+        (let ((magit-gerrit--dashboard-redisplay t))
+          (magit-refresh-buffer))))))
+
+(defun magit-gerrit--dashboard-receive (buffer generation name changes error)
+  "Store the result of the query of the section NAME of the dashboard BUFFER.
+CHANGES are the matching changes, ERROR an error message or nil.  The
+result is ignored when it is not from the last fetch, GENERATION."
+  (when (buffer-live-p buffer)
+    (with-current-buffer buffer
+      (when (eql generation magit-gerrit--dashboard-generation)
+        (mapc #'magit-gerrit--remember-accounts changes)
+        (setf (alist-get name magit-gerrit--dashboard-results nil nil #'equal)
+              (if error (list :error error) (list :changes changes)))
+        (magit-gerrit--dashboard-show-results buffer)))))
+
+(defun magit-gerrit--dashboard-fetch ()
+  "Run the queries of the dashboard sections of the current buffer.
+With a backend supporting asynchronous queries, the queries run in
+parallel, in the background, and the buffer is refreshed when their
+results arrive."
+  (let* ((backend (magit-gerrit--require 'query))
+         (async (memq 'async (magit-gerrit-backend-features backend)))
+         (generation (cl-incf magit-gerrit--dashboard-generation))
+         (buffer (current-buffer))
+         (sections (magit-gerrit--dashboard-sections)))
+    (setq magit-gerrit--dashboard-results
+          (mapcar (lambda (section) (list (car section) :pending t)) sections))
+    (pcase-dolist (`(,name ,query . ,_) sections)
+      (let ((terms (magit-gerrit--dashboard-query query)))
+        (setf (alist-get name magit-gerrit--dashboard-results nil nil #'equal)
+              (condition-case err
+                  (if async
+                      (progn
+                        (magit-gerrit-backend-query-async
+                         backend terms magit-gerrit--reviews-query-options
+                         (lambda (changes error)
+                           (magit-gerrit--dashboard-receive buffer generation name changes error)))
+                        (list :pending t))
+                    (list :changes (apply #'magit-gerrit--query-changes terms
+                                          magit-gerrit--reviews-query-options)))
+                (error (list :error (error-message-string err)))))))))
+
+(defun magit-gerrit--insert-dashboard-section (section)
+  "Insert the dashboard SECTION, an element of `magit-gerrit-dashboard-sections'."
+  (pcase-let* ((`(,name ,_query . ,props) section)
+               (result (cdr (assoc name magit-gerrit--dashboard-results)))
+               (changes (plist-get result :changes))
+               (err (plist-get result :error))
+               (pending (plist-get result :pending)))
+    (unless (and (plist-get props :hide-if-empty) (not changes) (not err))
+      (magit-insert-section (gerrit-dashboard-section name)
+        (magit-insert-heading
+          (if pending name (format "%s (%d)" name (length changes))))
+        (when changes
+          (insert (magit-gerrit-pretty-print-review-header))
+          (mapc #'magit-gerrit--insert-review changes))
+        (cond (err (insert (propertize (format "%s\n" err) 'font-lock-face 'error)))
+              (pending (insert (propertize "Loading...\n" 'font-lock-face 'shadow)))
+              ((not changes) (insert (propertize "No changes\n" 'font-lock-face 'shadow))))
+        (insert "\n")))))
+
+(defun magit-gerrit-dashboard-refresh-buffer ()
+  "Refresh the Gerrit dashboard buffer."
+  (magit-gerrit--inherit-values magit-gerrit--inherited)
+  (magit-set-header-line-format
+   (concat "Gerrit dashboard"
+           (when magit-gerrit-dashboard-user (format " of %s" magit-gerrit-dashboard-user))
+           (when magit-gerrit-dashboard-project
+             (format " (project %s)" magit-gerrit-dashboard-project))))
+  (magit-insert-section (gerrit-dashboard)
+    (condition-case err
+        (progn
+          (unless magit-gerrit--dashboard-redisplay
+            (magit-gerrit--dashboard-fetch))
+          (mapc #'magit-gerrit--insert-dashboard-section (magit-gerrit--dashboard-sections)))
+      (error
+       (insert (propertize (error-message-string err) 'font-lock-face 'error) "\n")))))
+
+(defun magit-gerrit--dashboard-project-arg ()
+  "Return the project to restrict the dashboard to, from the transient arguments."
+  (when (member "--project" (transient-args 'magit-gerrit-dashboard))
+    (or (magit-gerrit-get-project)
+        (user-error "No Gerrit project in this repository"))))
+
+;;;###autoload
+(defun magit-gerrit-show-dashboard (&optional user project)
+  "Show the Gerrit dashboard of USER, by default the current user.
+The dashboard lists the changes needing your attention, your changes,
+the changes you review..., see `magit-gerrit-dashboard-sections'.
+When PROJECT is non-nil, only the changes of PROJECT are listed.
+Interactively, PROJECT is the current project when the \"--project\"
+argument of `magit-gerrit-dashboard' is set."
+  (interactive (list nil (magit-gerrit--dashboard-project-arg)))
+  (magit-gerrit-current-backend)
+  (let ((inherited (magit-gerrit--inherited-values)))
+    (magit-setup-buffer #'magit-gerrit-dashboard-mode t
+      (magit-gerrit-dashboard-user user)
+      (magit-gerrit-dashboard-project project)
+      (magit-gerrit--inherited inherited))))
+
+(defun magit-gerrit-show-user-dashboard (user &optional project)
+  "Show the Gerrit dashboard of USER, an account name, email or id.
+See `magit-gerrit-show-dashboard' for PROJECT."
+  (interactive
+   (list (let ((user (string-trim
+                      (completing-read "User: " (magit-gerrit--account-candidates)
+                                       nil nil nil 'magit-gerrit-reviewer-history))))
+           (if (string-empty-p user) (user-error "No user") user))
+         (magit-gerrit--dashboard-project-arg)))
+  (magit-gerrit-show-dashboard (unless (equal user "self") user) project))
+
+;;;###autoload (autoload 'magit-gerrit-dashboard "magit-gerrit" nil t)
+(transient-define-prefix magit-gerrit-dashboard ()
+  "Show a Gerrit dashboard."
+  ["Arguments"
+   ("-p" "Only the current project"        "--project")]
+  ["Dashboard"
+   ("h" "My dashboard"                     magit-gerrit-show-dashboard)
+   ("u" "Dashboard of a user"              magit-gerrit-show-user-dashboard)])
+
+
 ;;; Transient
 
 (defmacro magit-gerrit--define-feature-predicates (&rest features)
@@ -3042,6 +3260,7 @@ The commands the backend doesn't support are shown as unavailable."
   [["Others"
     ("P" "Push for review"                 magit-gerrit-push)
     ("/" "Query"                           magit-gerrit-query)
+    ("h" "Dashboard"                       magit-gerrit-dashboard)
     ("H" "Install commit-msg hook"         magit-gerrit-install-commit-msg-hook)]
    ["Commit at point"
     ("o" "Show its change"                 magit-gerrit-show-commit-change)
