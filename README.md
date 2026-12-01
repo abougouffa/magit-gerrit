@@ -286,7 +286,8 @@ save your own in `magit-gerrit-saved-queries`.
 
 `_ h h` shows your dashboard, `_ h u` the dashboard of another user (by
 username, email or account id); with `-p`, the dashboard only lists the
-changes of the current project.  Like in Gerrit's web interface, the dashboard
+changes of the current project, and with `-f`, only the changes matching a
+Gerrit query.  Like in Gerrit's web interface, the dashboard
 lists:
 
 | Section            | Changes                                                        |
@@ -315,6 +316,13 @@ dashboard:
 
 `:self-only` sections are only shown on your own dashboard, `:hide-if-empty`
 ones are hidden when no change matches.
+
+In the dashboard, `/` (or `_ h /`) filters the changes of all the sections
+with a query, in [Gerrit's search
+syntax](https://gerrit-review.googlesource.com/Documentation/user-search.html),
+such as `branch:main` or `hashtag:release OR topic:release`; the filter is
+shown in the header line, and an empty query removes it.  The filter is added
+to the query of each section, in parentheses.
 
 ### The change buffer
 

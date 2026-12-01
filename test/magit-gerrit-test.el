@@ -432,6 +432,59 @@ The queries of the Reviews section of the status buffer are ignored."
       (magit-gerrit-test--wait-dashboard)
       (should (= (length (magit-gerrit-test--dashboard-queries)) 4)))))
 
+(defun magit-gerrit-test--dashboard-calls ()
+  "Return the command lines received by the fake Gerrit since the log was reset.
+The calls of the Reviews section of the status buffer are ignored."
+  (seq-remove (lambda (argv) (equal (car (last argv)) "status:open"))
+              (with-temp-buffer
+                (ignore-errors
+                  (insert-file-contents (magit-gerrit-test--state "calls.log")))
+                (mapcar (lambda (line) (json-parse-string line :array-type 'list))
+                        (split-string (buffer-string) "\n" t)))))
+
+(ert-deftest magit-gerrit-test-dashboard-filter ()
+  (let ((default-directory (magit-gerrit-test--dir 'gerrit))
+        (magit-gerrit-dashboard-sections '(("Your turn" "attention:${user}"))))
+    (with-current-buffer (magit-status-setup-buffer (magit-gerrit-test--dir 'gerrit))
+      (magit-gerrit-mode 1)
+      (ignore-errors (delete-file (magit-gerrit-test--state "calls.log")))
+      (magit-gerrit-show-dashboard nil nil "  branch:main OR topic:foo "))
+    (with-current-buffer (magit-get-mode-buffer 'magit-gerrit-dashboard-mode '(nil nil))
+      (magit-gerrit-test--wait-dashboard)
+      (should (equal magit-gerrit-dashboard-filter "branch:main OR topic:foo"))
+      (should (eq (key-binding "/") 'magit-gerrit-dashboard-set-filter))
+      ;; The filter is parenthesized and added to the query of the sections
+      (let ((calls (magit-gerrit-test--dashboard-calls)))
+        (should (= (length calls) 1))
+        (should (equal (last (car calls) 2)
+                       '("(branch:main OR topic:foo)" "attention:self"))))
+      (should (string-match-p "\\[branch:main OR topic:foo\\]"
+                              (format "%s" header-line-format)))
+      (should (string-match-p "^Your turn (2)" (buffer-string)))
+      ;; Changing the filter fetches the dashboard again
+      (ignore-errors (delete-file (magit-gerrit-test--state "calls.log")))
+      (magit-gerrit-dashboard-set-filter "hashtag:{release}")
+      (magit-gerrit-test--wait-dashboard)
+      (should (equal (mapcar (lambda (argv) (last argv 2)) (magit-gerrit-test--dashboard-calls))
+                     '(("(hashtag:{release})" "attention:self"))))
+      ;; An empty filter removes it
+      (ignore-errors (delete-file (magit-gerrit-test--state "calls.log")))
+      (magit-gerrit-dashboard-set-filter "  ")
+      (magit-gerrit-test--wait-dashboard)
+      (should-not magit-gerrit-dashboard-filter)
+      (should (equal (mapcar (lambda (argv) (last argv 2)) (magit-gerrit-test--dashboard-calls))
+                     '(("--submit-records" "attention:self"))))
+      (should-not (string-match-p "\\[" (format "%s" header-line-format)))
+      ;; Showing the dashboard again resets the filter
+      (magit-gerrit-dashboard-set-filter "branch:main")
+      (magit-gerrit-test--wait-dashboard)
+      (magit-gerrit-show-dashboard)
+      (magit-gerrit-test--wait-dashboard)
+      (should-not magit-gerrit-dashboard-filter))
+    ;; Outside of a dashboard
+    (with-temp-buffer
+      (should-error (magit-gerrit-dashboard-set-filter "branch:main") :type 'user-error))))
+
 (ert-deftest magit-gerrit-test-dashboard-sync ()
   ;; Without asynchronous queries, the sections are fetched while refreshing
   (let ((default-directory (magit-gerrit-test--dir 'gerrit))

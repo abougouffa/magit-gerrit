@@ -30,7 +30,8 @@
 ;;
 ;; - A "Reviews" section in `magit-status', with query presets.
 ;; - A dashboard of the changes needing your attention, like the one of Gerrit's
-;;   web interface (`magit-gerrit-show-dashboard').
+;;   web interface, that can be filtered with queries
+;;   (`magit-gerrit-show-dashboard').
 ;; - A buffer showing the details of a change: labels, submit requirements,
 ;;   reviewers, dependencies, files, patchsets, messages and inline comments
 ;;   (`magit-gerrit-show-change').
@@ -2973,16 +2974,18 @@ Comment on its lines with `magit-gerrit-comment'."
 
 (defvar-keymap magit-gerrit-dashboard-mode-map
   :doc "Keymap for `magit-gerrit-dashboard-mode'."
-  :parent magit-mode-map)
+  :parent magit-mode-map
+  "/" #'magit-gerrit-dashboard-set-filter)
 
 (define-derived-mode magit-gerrit-dashboard-mode magit-mode "Gerrit Dashboard"
   "Mode for buffers showing a Gerrit dashboard.
 
 \\<magit-gerrit-dashboard-mode-map>\
 Type \\[magit-visit-thing] on a change to show it, \\[magit-refresh] to fetch the
-dashboard again.  The commands acting on the change at point are in
-the Gerrit menu, see `magit-gerrit-dispatch'.  The sections are set
-with `magit-gerrit-dashboard-sections'.
+dashboard again, \\[magit-gerrit-dashboard-set-filter] to filter its changes with a Gerrit
+query.  The commands acting on the change at point are in the Gerrit
+menu, see `magit-gerrit-dispatch'.  The sections are set with
+`magit-gerrit-dashboard-sections'.
 
 \\{magit-gerrit-dashboard-mode-map}"
   :interactive nil
@@ -2996,6 +2999,15 @@ with `magit-gerrit-dashboard-sections'.
 
 (defvar-local magit-gerrit-dashboard-project nil
   "Project the dashboard is restricted to, nil for all the projects.")
+
+(defvar-local magit-gerrit-dashboard-filter nil
+  "Gerrit query filtering the changes of the dashboard, nil for none.
+It is added to the query of each section of the dashboard, see
+`magit-gerrit-dashboard-set-filter'.")
+
+(defvar magit-gerrit-dashboard-filter-history nil
+  "Minibuffer history of the dashboard filters.")
+(add-to-list 'savehist-additional-variables 'magit-gerrit-dashboard-filter-history)
 
 (defvar-local magit-gerrit--dashboard-results nil
   "Results of the queries of the dashboard sections.
@@ -3026,11 +3038,16 @@ are dropped from the dashboards of other users."
 (defun magit-gerrit--dashboard-query (query)
   "Return the query terms of the dashboard section QUERY.
 \"${user}\" is replaced by the user of the dashboard, and the query is
-restricted to `magit-gerrit-dashboard-project' if it is set."
+restricted to `magit-gerrit-dashboard-project' and filtered with
+`magit-gerrit-dashboard-filter' when they are set."
   (let ((user (or magit-gerrit-dashboard-user "self")))
     (append
      (when magit-gerrit-dashboard-project
        (list (concat "project:" magit-gerrit-dashboard-project)))
+     ;; Parenthesized, so that an OR in the filter doesn't apply to the
+     ;; other terms (AND takes precedence over OR in Gerrit queries)
+     (when magit-gerrit-dashboard-filter
+       (list (format "(%s)" magit-gerrit-dashboard-filter)))
      (list (string-replace "${user}"
                            (if (string-match-p "[[:space:]]" user) (format "\"%s\"" user) user)
                            query)))))
@@ -3112,7 +3129,9 @@ results arrive."
    (concat "Gerrit dashboard"
            (when magit-gerrit-dashboard-user (format " of %s" magit-gerrit-dashboard-user))
            (when magit-gerrit-dashboard-project
-             (format " (project %s)" magit-gerrit-dashboard-project))))
+             (format " (project %s)" magit-gerrit-dashboard-project))
+           (when magit-gerrit-dashboard-filter
+             (format " [%s]" magit-gerrit-dashboard-filter))))
   (magit-insert-section (gerrit-dashboard)
     (condition-case err
         (progn
@@ -3128,41 +3147,90 @@ results arrive."
     (or (magit-gerrit-get-project)
         (user-error "No Gerrit project in this repository"))))
 
+(defun magit-gerrit--normalize-dashboard-filter (filter)
+  "Return the dashboard FILTER trimmed, or nil when it is nil or empty."
+  (when filter
+    (let ((filter (string-trim filter)))
+      (unless (string-empty-p filter) filter))))
+
+(defun magit-gerrit--dashboard-filter-arg ()
+  "Return the query filtering the dashboard, from the transient arguments."
+  (magit-gerrit--normalize-dashboard-filter
+   (transient-arg-value "--filter=" (transient-args 'magit-gerrit-dashboard))))
+
+(defun magit-gerrit--read-dashboard-filter (prompt &optional initial-input _history)
+  "Read a Gerrit query filtering the dashboard, with PROMPT.
+INITIAL-INPUT is the initial input.  The history is always
+`magit-gerrit-dashboard-filter-history', so that it is shared with
+the transient argument.  Return nil when the query is empty."
+  (magit-gerrit--normalize-dashboard-filter
+   (read-string prompt initial-input 'magit-gerrit-dashboard-filter-history)))
+
 ;;;###autoload
-(defun magit-gerrit-show-dashboard (&optional user project)
+(defun magit-gerrit-show-dashboard (&optional user project filter)
   "Show the Gerrit dashboard of USER, by default the current user.
 The dashboard lists the changes needing your attention, your changes,
 the changes you review..., see `magit-gerrit-dashboard-sections'.
 When PROJECT is non-nil, only the changes of PROJECT are listed.
-Interactively, PROJECT is the current project when the \"--project\"
-argument of `magit-gerrit-dashboard' is set."
-  (interactive (list nil (magit-gerrit--dashboard-project-arg)))
+When FILTER, a Gerrit query, is non-nil, only the changes matching it
+are listed.  Interactively, PROJECT is the current project when the
+\"--project\" argument of `magit-gerrit-dashboard' is set, and FILTER
+is the value of its \"--filter=\" argument."
+  (interactive (list nil (magit-gerrit--dashboard-project-arg)
+                     (magit-gerrit--dashboard-filter-arg)))
   (magit-gerrit-current-backend)
   (let ((inherited (magit-gerrit--inherited-values)))
     (magit-setup-buffer #'magit-gerrit-dashboard-mode t
       (magit-gerrit-dashboard-user user)
       (magit-gerrit-dashboard-project project)
+      (magit-gerrit-dashboard-filter (magit-gerrit--normalize-dashboard-filter filter))
       (magit-gerrit--inherited inherited))))
 
-(defun magit-gerrit-show-user-dashboard (user &optional project)
+(defun magit-gerrit-show-user-dashboard (user &optional project filter)
   "Show the Gerrit dashboard of USER, an account name, email or id.
-See `magit-gerrit-show-dashboard' for PROJECT."
+See `magit-gerrit-show-dashboard' for PROJECT and FILTER."
   (interactive
    (list (let ((user (string-trim
                       (completing-read "User: " (magit-gerrit--account-candidates)
                                        nil nil nil 'magit-gerrit-reviewer-history))))
            (if (string-empty-p user) (user-error "No user") user))
-         (magit-gerrit--dashboard-project-arg)))
-  (magit-gerrit-show-dashboard (unless (equal user "self") user) project))
+         (magit-gerrit--dashboard-project-arg)
+         (magit-gerrit--dashboard-filter-arg)))
+  (magit-gerrit-show-dashboard (unless (equal user "self") user) project filter))
+
+(defun magit-gerrit-dashboard-set-filter (filter)
+  "Filter the current dashboard with the Gerrit query FILTER.
+Only the changes matching FILTER are listed: it is added to the query
+of each section of the dashboard, for
+example \"branch:main\" or \"hashtag:release OR topic:release\".  An
+empty (or nil) FILTER removes the filter.  The dashboard is fetched
+again."
+  (interactive
+   (progn
+     (unless (derived-mode-p 'magit-gerrit-dashboard-mode)
+       (user-error "Not in a Gerrit dashboard buffer"))
+     (list (magit-gerrit--read-dashboard-filter
+            "Filter the dashboard (empty for none): " magit-gerrit-dashboard-filter))))
+  (unless (derived-mode-p 'magit-gerrit-dashboard-mode)
+    (user-error "Not in a Gerrit dashboard buffer"))
+  (setq-local magit-gerrit-dashboard-filter (magit-gerrit--normalize-dashboard-filter filter))
+  (magit-refresh))
 
 ;;;###autoload (autoload 'magit-gerrit-dashboard "magit-gerrit" nil t)
 (transient-define-prefix magit-gerrit-dashboard ()
-  "Show a Gerrit dashboard."
+  "Show a Gerrit dashboard.
+The \"--filter=\" argument is a Gerrit query, only the changes matching
+it are listed."
   ["Arguments"
-   ("-p" "Only the current project"        "--project")]
+   ("-p" "Only the current project"        "--project")
+   ("-f" "Filter (a Gerrit query)"         "--filter="
+    :prompt "Filter the dashboard: "
+    :reader magit-gerrit--read-dashboard-filter)]
   ["Dashboard"
    ("h" "My dashboard"                     magit-gerrit-show-dashboard)
-   ("u" "Dashboard of a user"              magit-gerrit-show-user-dashboard)])
+   ("u" "Dashboard of a user"              magit-gerrit-show-user-dashboard)
+   ("/" "Filter this dashboard"            magit-gerrit-dashboard-set-filter
+    :inapt-if-not-mode magit-gerrit-dashboard-mode)])
 
 
 ;;; Transient
