@@ -268,15 +268,16 @@ offers to install the commit-msg hook (see `magit-gerrit-check-change-id`).
 
 ### The query menu (`_ /`)
 
-| Key | Query                       | Key | Query               |
-|-----|-----------------------------|-----|---------------------|
-| `o` | Open changes (default)      | `t` | Changes of a topic  |
-| `m` | My open changes             | `e` | Edit the query      |
-| `i` | Incoming reviews            | `l` | Saved query         |
-| `s` | Starred                     | `S` | Save a query        |
-| `w` | Watched                     | `a` | Toggle all projects |
-| `M` | Merged during the last week |     |                     |
+| Key | Query                       | Key | Query                   |
+|-----|-----------------------------|-----|-------------------------|
+| `o` | Open changes (default)      | `t` | Changes of a topic      |
+| `m` | My open changes             | `h` | Changes with a hashtag  |
+| `i` | Incoming reviews            | `e` | Edit the query          |
+| `s` | Starred                     | `l` | Saved query             |
+| `w` | Watched                     | `S` | Save a query            |
+| `M` | Merged during the last week | `a` | Toggle all projects     |
 
+`t` and `h` default to the topic and the hashtags of the change at point.
 The query applies to the current repository, or to all of them with a prefix
 argument.  Queries use [Gerrit's search
 syntax](https://gerrit-review.googlesource.com/Documentation/user-search.html);

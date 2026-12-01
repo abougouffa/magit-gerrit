@@ -1495,6 +1495,24 @@ Set it globally when called with a prefix argument GLOBAL."
   ;; Gerrit allows quoting values with curly braces
   (magit-gerrit-set-query (format "topic:{%s}" topic) global))
 
+(defun magit-gerrit-query-hashtag (hashtag &optional global)
+  "Show the reviews having HASHTAG.
+Interactively, the hashtags of the change at point are offered, the
+default being the first one.  A leading \"#\" is ignored.  Set it
+globally when called with a prefix argument GLOBAL."
+  (interactive
+   (let* ((hashtags (when-let* ((change (magit-gerrit-change-at-point)))
+                      (magit-gerrit-change-hashtags change)))
+          (default (car hashtags)))
+     (list (completing-read (format-prompt "Hashtag" default)
+                            hashtags nil nil nil nil default)
+           current-prefix-arg)))
+  (let ((hashtag (string-trim (string-remove-prefix "#" (string-trim (or hashtag ""))))))
+    (when (string-empty-p hashtag)
+      (user-error "No hashtag"))
+    ;; Gerrit allows quoting values with curly braces
+    (magit-gerrit-set-query (format "hashtag:{%s}" hashtag) global)))
+
 (defun magit-gerrit-query-saved (query &optional global)
   "Show the reviews matching the saved QUERY.
 See `magit-gerrit-saved-queries'.
@@ -1538,6 +1556,7 @@ With a prefix argument, the query is set for all repositories."
     ("M" "Recently merged"         magit-gerrit-query-merged)]
    ["Custom"
     ("t" "Topic"                   magit-gerrit-query-topic)
+    ("h" "Hashtag"                 magit-gerrit-query-hashtag)
     ("e" "Edit query"              magit-gerrit-edit-filters)
     ("l" "Saved query"             magit-gerrit-query-saved)
     ("S" "Save a query"            magit-gerrit-save-query)
