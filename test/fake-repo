@@ -1,0 +1,23 @@
+#!/usr/bin/env python3
+"""Fake repo tool, for the tests.
+
+It lists the projects and prints the manifest of the client created by
+magit-gerrit-repotool-test.el, like the real "repo list" and "repo
+manifest".  The other commands only succeed.  The command lines, without
+the global options, are appended to $MAGIT_GERRIT_TEST_STATE/repo.log.
+"""
+import json
+import os
+import sys
+
+args = sys.argv[1:]
+while args and args[0].startswith("-"):
+    args.pop(0)
+with open(os.path.join(os.environ["MAGIT_GERRIT_TEST_STATE"], "repo.log"), "a",
+          encoding="utf-8") as f:
+    f.write(json.dumps(args) + "\n")
+if args[0] == "list":
+    print("apps/bar : foo/bar\napps/stable : foo/bar\nlib : core/lib\nplain : plain")
+elif args[0] == "manifest":
+    with open(".repo/manifests/default.xml", encoding="utf-8") as f:
+        print(f.read())

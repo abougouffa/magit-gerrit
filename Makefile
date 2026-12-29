@@ -5,16 +5,23 @@
 #
 # To use dependencies installed elsewhere, override INIT, e.g.:
 #   make test INIT="-L /path/to/magit/lisp -L /path/to/transient/lisp ..."
+#
+# The tests of the integration with magit-repotool need this package, by default
+# in ../magit-repotool: use REPOTOOL_DIR=/path/to/magit-repotool otherwise.
 
 EMACS    ?= emacs
 ELPA_DIR ?= $(CURDIR)/.elpa
 INIT     ?= --eval '(progn (setq package-user-dir "$(ELPA_DIR)") (package-initialize))'
-BATCH     = $(EMACS) -Q --batch --eval "(setq load-prefer-newer t)" $(INIT) -L .
+# Optional, for the tests of magit-gerrit-repotool.el (skipped without it)
+REPOTOOL_DIR ?= $(wildcard $(CURDIR)/../magit-repotool)
+BATCH     = $(EMACS) -Q --batch --eval "(setq load-prefer-newer t)" $(INIT) \
+            $(if $(REPOTOOL_DIR),-L $(REPOTOOL_DIR)) -L .
 
 MAIN = magit-gerrit.el
-EL   = $(MAIN) magit-gerrit-ssh.el magit-gerrit-rest.el
+EL   = $(MAIN) magit-gerrit-ssh.el magit-gerrit-rest.el magit-gerrit-repotool.el
 ELC  = $(EL:.el=.elc)
-TESTS = test/magit-gerrit-test.el test/magit-gerrit-rest-test.el
+TESTS = test/magit-gerrit-test.el test/magit-gerrit-rest-test.el \
+        test/magit-gerrit-repotool-test.el
 
 .PHONY: all deps compile checkdoc lint test clean
 

@@ -25,6 +25,8 @@ review, vote, comment, push and manage changes from Emacs.
 - The Gerrit change of a commit in **revision and log buffers**.
 - Installation of Gerrit's **commit-msg hook**.
 - Browsing changes in the web interface and files/commits in **Gitiles**.
+- Optionally, support of the clients of Google's **repo tool**, see
+  [Repo clients](#repo-clients).
 
 magit-gerrit talks to Gerrit through a **backend**: Gerrit's SSH commands
 (`ssh -p 29418 host gerrit ...`, works with the SSH key you already use to
@@ -84,7 +86,8 @@ https://github.com/abougouffa/magit-gerrit RET`, then:
 ```
 
 Otherwise, put `magit-gerrit.el`, `magit-gerrit-ssh.el` and
-`magit-gerrit-rest.el` in your `load-path`.
+`magit-gerrit-rest.el` in your `load-path` (and the optional
+`magit-gerrit-repotool.el`, for the repo tool).
 
 
 Setup
@@ -108,7 +111,9 @@ the repository with a `.dir-locals.el` file at its root:
                 (magit-gerrit-web-url . "https://review.example.com/r"))))
 ```
 
-These variables are declared safe, Emacs won't ask before applying them.
+These variables are declared safe, Emacs won't ask before applying them.  When
+the remote URL doesn't end with the name of the project on Gerrit (a mirror,
+for example), set `magit-gerrit-project` too.
 
 ### Choosing a backend
 
@@ -347,6 +352,77 @@ upstream branch; with a prefix argument, at the HEAD commit.  The Gitiles URL
 is `magit-gerrit-gitiles-base-url`, by default `https://HOST/plugins/gitiles`.
 
 
+Repo clients
+------------
+
+`magit-gerrit-repotool.el` integrates magit-gerrit with
+[magit-repotool](https://github.com/abougouffa/magit-repotool), for the
+projects checked out with Google's
+[repo tool](https://gerrit.googlesource.com/git-repo/).  It is optional:
+install magit-repotool, then enable `magit-gerrit-repotool-mode`:
+
+```elisp
+(with-eval-after-load 'magit
+  (require 'magit-gerrit)
+  (magit-gerrit-auto-enable)
+  (magit-gerrit-repotool-mode))
+```
+
+**No configuration per project.**  `repo sync` writes the review server and the
+name of the project on Gerrit in the Git configuration of each project; they
+are used whatever the name of the remote, even when fetching from a mirror:
+
+- with an SSH review URL, or when fetching from Gerrit's SSH port, the SSH
+  backend is used.  Manifests usually don't name a user: like repo, the
+  `review.<review URL>.username` Git option is used, or the local part of
+  `user.email`;
+- when the review server is in `magit-gerrit-rest-hosts`, or can't be used with
+  SSH, the REST backend is used, at the review URL of the manifest.
+
+The variables set in a `.dir-locals.el` file take precedence.  Emacs applies the
+one at the root of the client to all the projects without their own.
+
+**The changes of the whole client.**  `M-x magit-gerrit-repotool-changes` lists
+the changes of all the projects of the client, from all the review servers of
+the manifest, grouped by project or by topic.  There, `RET` shows the change, or
+the status of the project, at point, `/` changes the query and `@` opens the menu
+below.  The Gerrit menu (`_`) and the commands of Magit act in the project of
+the change at point.
+
+**Menu.**  `@` is added to the Gerrit menu, to `magit-repotool-dispatch` and to the
+overview of magit-repotool:
+
+| Key | Command                  | Key | Command                                    |
+|-----|--------------------------|-----|--------------------------------------------|
+| `c` | Show the changes         | `d` | Download the change (`repo download`)      |
+| `m` | My changes               | `D` | Download all the open changes of its topic |
+| `i` | Incoming reviews         | `v` | Status of its project                      |
+| `a` | All open changes         | `P` | Upload (`repo upload`)                     |
+| `t` | Changes of a topic       | `s` | Overview of the client                     |
+| `/` | Edit the query           | `g` | Group by topic or by project               |
+
+`d` and `D` download each change in its own project, also when it is not the
+current one.  They check the changes out by default; `-c` cherry-picks, `-r`
+reverts, `-f` only fast-forwards, `-b` creates a branch.  When a project is checked
+out several times, the branch of the change chooses among them.
+
+**Upload.**  In the push menu, `_ P u` uploads the current branch with `repo upload`,
+with the arguments of the menu (except `-S`).  Use it when the manifest fetches
+from a mirror: `_ P p` pushes to the remote, `repo upload` to the review server.
+It also runs the pre-upload hooks.  Answer its questions in the process buffer.
+
+| Option                                 | Default                    | Description                                               |
+|----------------------------------------|----------------------------|-----------------------------------------------------------|
+| `magit-gerrit-repotool-query`          | `status:open owner:self`   | Default query                                             |
+| `magit-gerrit-repotool-group-by`       | `project`                  | Grouping: `project` or `topic`                            |
+| `magit-gerrit-repotool-max-query-projects` | 30                     | Maximum number of projects named in a query (see below)   |
+
+In clients with more projects on a server than
+`magit-gerrit-repotool-max-query-projects`, the changes of other projects are
+dropped after the query: as Gerrit limits the number of results, prefer precise
+queries to "All open changes" there.
+
+
 Options
 -------
 
@@ -419,7 +495,10 @@ make all    # byte-compile, checkdoc, package-lint and tests
 The tests don't need a Gerrit server: they use a fake `ssh` program that parses
 commands like Gerrit's SSH daemon, and a fake HTTP server implementing the
 REST endpoints (authentication, anti-XSSI prefix, refused options), both
-answering with JSON fixtures.  They need Git, Python 3 and a POSIX shell.
+answering with JSON fixtures.  They need Git, Python 3 and a POSIX shell.  The
+tests of `magit-gerrit-repotool.el` also need magit-repotool (not repo itself),
+in `../magit-repotool` or `make test REPOTOOL_DIR=/path/to/magit-repotool`, some
+of them are skipped without it.
 
 ### Architecture
 

@@ -77,6 +77,9 @@
 ;;    at point,
 ;; 5) "_ v" votes and "_ S" submits.
 ;;
+;; Optionally, magit-gerrit-repotool.el integrates with the magit-repotool
+;; package, to work on the projects of a client of Google's repo tool.
+;;
 ;; See the README for the full documentation.
 
 ;;; Code:
@@ -342,6 +345,11 @@ needs Gerrit 3.3 or later."
 (defvar magit-gerrit-fallback-remote "gerrit"
   "Fallback remote name to use for gerrit.")
 
+(defvar-local magit-gerrit-project nil
+  "Name of the project on Gerrit, nil to deduce it from the remote URL.
+Set it when the URL of the remote doesn't end with the name of the
+project, for example when fetching from a mirror.")
+
 (defvar-local magit-gerrit-force-enable nil
   "Force enabling `magit-gerrit' for the project.")
 
@@ -355,6 +363,7 @@ See https://gerrit-review.googlesource.com/Documentation/user-search.html")
   "When non-nil, list the reviews of all projects, not only the current one.")
 
 (put 'magit-gerrit-remote 'safe-local-variable #'stringp)
+(put 'magit-gerrit-project 'safe-local-variable #'stringp)
 (put 'magit-gerrit-force-enable 'safe-local-variable #'booleanp)
 (put 'magit-gerrit-query-filters 'safe-local-variable #'stringp)
 
@@ -439,7 +448,7 @@ EXPLICIT, non-nil when the backend was chosen with
 `magit-gerrit-backend'.  It returns a backend, or nil when it can't be
 used for the repository.  See `magit-gerrit-register-backend'.")
 
-(defvar magit-gerrit-backend-variables '(magit-gerrit-backend magit-gerrit-remote)
+(defvar magit-gerrit-backend-variables '(magit-gerrit-backend magit-gerrit-remote magit-gerrit-project)
   "Variables configuring the backends.
 Their values are passed on to the change buffers, and the backend of a
 buffer is made again when one of them changes.")
@@ -1080,21 +1089,24 @@ The comment has a `patchset' attribute, the patchset it is on."
 
 (defun magit-gerrit-get-project ()
   "Get the Gerrit project name for the current repo.
-For HTTP(S) remotes, the \"/a/\" prefix of authenticated URLs is
-removed, so is the path of `magit-gerrit-web-url' when Gerrit is not
-at the root of its host."
-  (when-let* ((url (magit-gerrit-get-remote-url))
-              (url (url-generic-parse-url url))
-              (prj (url-filename url)))
-    (when (member (url-type url) '("http" "https"))
-      (when-let* ((base (and magit-gerrit-web-url
-                             (url-filename (url-generic-parse-url magit-gerrit-web-url))))
-                  (base (string-trim-right base "/"))
-                  ((not (string-empty-p base)))
-                  ((string-prefix-p (concat base "/") prj)))
-        (setq prj (substring prj (length base))))
-      (setq prj (string-remove-prefix "/a/" prj)))
-    (string-trim-right (string-trim-left prj "/") "\\.git")))
+This is `magit-gerrit-project' when it is set, otherwise the name is
+deduced from the URL of the remote.  For HTTP(S) remotes, the
+\"/a/\" prefix of authenticated URLs is removed, so is the path of
+`magit-gerrit-web-url' when Gerrit is not at the root of its host."
+  (or
+   magit-gerrit-project
+   (when-let* ((url (magit-gerrit-get-remote-url))
+               (url (url-generic-parse-url url))
+               (prj (url-filename url)))
+     (when (member (url-type url) '("http" "https"))
+       (when-let* ((base (and magit-gerrit-web-url
+                              (url-filename (url-generic-parse-url magit-gerrit-web-url))))
+                   (base (string-trim-right base "/"))
+                   ((not (string-empty-p base)))
+                   ((string-prefix-p (concat base "/") prj)))
+         (setq prj (substring prj (length base))))
+       (setq prj (string-remove-prefix "/a/" prj)))
+     (string-trim-right (string-trim-left prj "/") "\\.git"))))
 
 (defun magit-gerrit--remote-host (remote-url)
   "Return the host of REMOTE-URL, also for scp-like URLs (user@host:path)."
